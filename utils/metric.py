@@ -68,10 +68,10 @@ class SSIM(nn.Module):
         conv2d.weight.data.copy_(kernel_2d.view(1, 1, 11, 11))
         return conv2d
 
-    def forward(self, preds, targets):
-        height, width = preds.shape[-2:]
-        preds = preds.reshape(-1, 1, height, width)
-        targets = targets.reshape(-1, 1, height, width)
+    def forward(self, pred, target):
+        height, width = pred.shape[-2:]
+        preds = pred.reshape(-1, 1, height, width)
+        targets = target.reshape(-1, 1, height, width)
 
         mu1 = self.gaussian_kernel(preds)
         mu2 = self.gaussian_kernel(targets)
@@ -86,7 +86,7 @@ class SSIM(nn.Module):
 
         ssim_map = ((2 * mu1_mu2 + self.C1) * (2 * sigma12 + self.C2)) / ((mu1_sq + mu2_sq + self.C1) * (sigma1_sq + sigma2_sq + self.C2))
         if self.dim == "xy":
-            return torch.mean(ssim_map, dim=[-2, -1]).view(*preds.shape[:-2])
+            return torch.mean(ssim_map, dim=[-2, -1]).view(*pred.shape[:-2])
         elif self.dim == "all":
             return torch.mean(ssim_map)
 
@@ -144,19 +144,28 @@ class Metrics(nn.Module):
         pred = pred.abs()
         target = target.abs()
 
-        self.mae.append(self.maefunc(pred, target))
-        self.psnr.append(self.psnrfunc(pred, target))
-        self.ssim.append(self.ssimfunc(pred, target))
-        self.hfen.append(self.hfenfunc(pred, target))
-        self.dtmae.append(self.maefunc(torch.diff(pred, dim=self.tdim), torch.diff(target, dim=self.tdim)))
+        self.mae.append(self.maefunc(pred, target).cpu())
+        self.psnr.append(self.psnrfunc(pred, target).cpu())
+        self.ssim.append(self.ssimfunc(pred, target).cpu())
+        self.hfen.append(self.hfenfunc(pred, target).cpu())
+        self.dtmae.append(self.maefunc(torch.diff(pred, dim=self.tdim), torch.diff(target, dim=self.tdim)).cpu())
+
+    def cat_batch(self):
+        if isinstance(self.mae, list):
+            self.mae = torch.cat(self.mae, 0)
+            self.psnr = torch.cat(self.psnr, 0)
+            self.ssim = torch.cat(self.ssim, 0)
+            self.hfen = torch.cat(self.hfen, 0)
+            self.dtmae = torch.cat(self.dtmae, 0)
 
     def average(self):
+        self.cat_batch()
         return (
-            torch.mean(torch.cat(self.mae, 0)).item(),
-            torch.mean(torch.cat(self.psnr, 0)).item(),
-            torch.mean(torch.cat(self.ssim, 0)).item(),
-            torch.mean(torch.cat(self.hfen, 0)).item(),
-            torch.mean(torch.cat(self.dtmae, 0)).item(),
+            torch.mean(self.mae).item(),
+            torch.mean(self.psnr).item(),
+            torch.mean(self.ssim).item(),
+            torch.mean(self.hfen).item(),
+            torch.mean(self.dtmae).item(),
         )
 
     def clean_lists(self):

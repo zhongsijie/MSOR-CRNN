@@ -297,6 +297,8 @@ class ORConv2d(nn.Module):
             self.components = nn.ModuleList()
             for component_type in component_types:
                 assert component_type in COMPONENT_REGISTRY, f"Component type {component_type} not recognized."
+                if (component_type == "Branch_kxk_residual") and ((in_channels != out_channels) or (not bias)):
+                    component_type = "Branch_kxk"
                 self.components.append(
                     build_component(
                         component_type,

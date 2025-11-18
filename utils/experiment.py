@@ -123,14 +123,13 @@ class Experiment:
 
     def _training_Setting(self):
         self.optimizer = torch.optim.AdamW(self.network.parameters(), lr=self.cfg.learning_rate)
-        self.lossfunction = MAE_weighted(self.cfg.fragment_length, self.cfg.fragment_intro, tdim=1, device=self.cfg.device)
+        self.lossfunction = MAE_weighted(self.cfg.fragment_length, self.cfg.fragment_intro, crop=self.cfg.crop, tdim=1, device=self.cfg.device)
 
         def lr_lambda(epoch):
-            return 1.0 if epoch < 50 else 0.1
+            return 1.0 if epoch < 100 else 0.1
 
         self.lrscheduler = torch.optim.lr_scheduler.LambdaLR(self.optimizer, lr_lambda)
-        self.train_metric = Metrics(device=self.cfg.device, crop=self.cfg.crop, tdim=1, dim="xy")
-        self.final_metric = Metrics(device=self.cfg.device, crop=self.cfg.crop, tdim=1, dim="all")
+        self.metric = Metrics(device=self.cfg.device, crop=self.cfg.crop, tdim=1)
         return True
 
     def train(self):
@@ -166,17 +165,17 @@ class Experiment:
                     output = self.network(aty, toep_op)
                     loss = self.lossfunction(output, truth)
                     vloss += loss.item()
-                    self.train_metric.append(output, truth)
+                    self.metric.append(output[:, self.cfg.fragment_intro :], truth[:, self.cfg.fragment_intro :])
             vloss = vloss / len(self.validate_dataloader)
             tg2 = time.time()
 
-            cmae, cpsnr, cssim, chfen, cdtmae = self.train_metric.average()
-            self.train_metric.clean_lists()
+            cmae, cpsnr, cssim, chfen, cdtmae = self.metric.average()
+            self.metric.clean_lists()
 
             logging.info(epochnumlog)
             logging.info(f"{'Time (s)':15} | Train: {tg1 - tg0:6.2f}   Valid: {tg2 - tg1:6.2f}")
             logging.info(f"{'Loss':15} | Train: {tloss:10.7f}   Valid: {vloss:10.7f}")
-            logging.info(f"{'Metrics':15} | MAE {cmae:.4f}, PSNR {cpsnr:.2f}, SSIM {cssim:.4f}, HFEN {chfen:.4f}, dtMAE {cdtmae:.4f}")
+            logging.info(f"{'Metrics':15} | MAE {cmae:.7f}, PSNR {cpsnr:.2f}, SSIM {cssim:.4f}, HFEN {chfen:.4f}, dtMAE {cdtmae:.7f}")
             logging.info("=" * 60)
 
             if (epoch + 1) % 10 == 0 or (epoch == self.cfg.epochs - 1):
@@ -185,11 +184,73 @@ class Experiment:
             self.lrscheduler.step(epoch)
 
         # training out; calculate long sequence performance
+        self.metric.clean_lists()
         self.network.eval()
         with torch.no_grad():
             for data in self.final_dataloader:
                 truth, aty, kernel, smap = map(lambda t: t.to(self.cfg.device), data)
                 toep_op = TOEP(kernel, smap)
                 output = self.network(aty, toep_op)
-                self.final_metric.append(output, truth)
-        self.final_metric.save(self.checkpoint_directory / "metric.pth")
+                self.metric.append(output, truth)
+        self.metric.cat_batch()
+        self.metric.save(self.checkpoint_directory / "metric.pth")
+
+
+class Validate:
+    def __init__(self, cfg: ExperimentConfig):
+        self.cfg = cfg
+        self._generate_model()
+        self._genrate_dataset_for_validate()
+
+    def _generate_model(self):
+        self.network = Unrolled_CRNN_typical(
+            self.cfg.sharetype,
+            self.cfg.num_blocks,
+            self.cfg.hch,
+            self.cfg.ker,
+            self.cfg.pad,
+            self.cfg.groups,
+            self.cfg.is_multi_branch,
+            self.cfg.component_types,
+            self.cfg.multi_scale,
+        )
+        self.network.to(self.cfg.device)
+        return True
+
+    def _load_param(self, filepath):
+        self.network.load_state_dict(torch.load(filepath, map_location=self.cfg.device))
+
+    def _genrate_dataset_for_validate(self):
+        finaltestset = DATASET_MAP[self.cfg.datatype](
+            Path(self.cfg.truth_smap_datapath),
+            Path(self.cfg.aty_kernel_datapath),
+            self.cfg.support_info_path,
+            "test",
+            self.cfg.data_split_indicator,
+            -1,
+            1,
+        )
+        self.final_dataloader = DataLoader(finaltestset, batch_size=1, shuffle=False)
+        self.metric = Metrics(device=self.cfg.device, crop=self.cfg.crop, tdim=1)
+        return True
+
+    def validate(self, filepath):
+        self._load_param(filepath)
+        self.network.eval()
+        with torch.no_grad():
+            outputs = list()
+            truths = list()
+            for data in self.final_dataloader:
+                truth, aty, kernel, smap = map(lambda t: t.to(self.cfg.device), data)
+                toep_op = TOEP(kernel, smap)
+                output = self.network(aty, toep_op)
+                self.metric.append(output, truth)
+                outputs.append(output.cpu())
+                truths.append(truth.cpu())
+                break
+
+            self.metric.cat_batch()
+            outputs = torch.cat(outputs)
+            truths = torch.cat(truths)
+
+        return outputs, truths, self.metric
