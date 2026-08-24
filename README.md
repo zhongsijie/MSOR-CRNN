@@ -30,8 +30,6 @@ Processing notes:
 - Delay calculated with **BART**.  
 - **SCC** used to compress coils to **8** channels.
 
----
-
 ### Phantom Intervention Dataset  
 - Dynamic phantoms scanned using continuous sampling.  
 - Tiny golden angle radial trajectory with **scale = 13**.  
@@ -41,16 +39,10 @@ Processing notes:
 
 ## Main References
 
-- Qin, C., Schlemper, J., Caballero, J., Price, A. N., Hajnal, J. V., & Rueckert, D. (2018).  
-  *Convolutional recurrent neural networks for dynamic MR image reconstruction.*  
-  IEEE Transactions on Medical Imaging, 38(1), 280–290.
+- Qin, C., Schlemper, J., Caballero, J., Price, A. N., Hajnal, J. V., & Rueckert, D. (2018). *Convolutional recurrent neural networks for dynamic MR image reconstruction.* IEEE Transactions on Medical Imaging, 38(1), 280–290.
 
-- Hu, M., Feng, J., Hua, J., Lai, B., Huang, J., Gong, X., & Hua, X. S. (2022).  
-  *Online Convolutional Re-parameterization.*  
-  CVPR 2022, pp. 568–577.
+- Hu, M., Feng, J., Hua, J., Lai, B., Huang, J., Gong, X., & Hua, X. S. (2022). *Online Convolutional Re-parameterization.* CVPR 2022, pp. 568–577.
 
-- Ma, W., Wu, Y., Cen, F., & Wang, G. (2020).  
-  *MDFN: Multi-scale deep feature learning network for object detection.*  
-  Pattern Recognition, 100, 107149.
+- Ma, W., Wu, Y., Cen, F., & Wang, G. (2020). *MDFN: Multi-scale deep feature learning network for object detection.* Pattern Recognition, 100, 107149.
 
 ---

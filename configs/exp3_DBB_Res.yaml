@@ -1,6 +1,6 @@
 # model
 sharetype: share_iterations_except_first
-num_blocks: 5
+iteration: 5
 hch: 64
 ker: 3
 pad: 1
@@ -28,7 +28,7 @@ batch_size: 1
 learning_rate: 1.0e-3
 fragment_intro: 10
 epochs: 120
-device: "cuda:0"
+device: "cuda:1"
 crop: 0
 
 result_directory: experiments/DBB_Res

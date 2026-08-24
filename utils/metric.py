@@ -18,6 +18,9 @@ class MAE_weighted(nn.Module):
         if self.crop > 0:
             pred = pred[..., self.crop : -self.crop, self.crop : -self.crop]
             target = target[..., self.crop : -self.crop, self.crop : -self.crop]
+        pred = pred.abs()
+        target = target.abs()
+        
         mean_dims = [i for i in range(pred.ndim) if i != self.tdim]
         return torch.mean(torch.mean(torch.abs(pred - target), dim=mean_dims) * self.temporal_weight)
 

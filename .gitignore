@@ -1,0 +1,11 @@
+.vscode/
+__pycache__/
+
+temp/
+experiments/
+
+docs/
+record/
+output/
+
+nohup.out
